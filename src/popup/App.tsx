@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { Camera, CheckCircle2, CircleAlert, Crop, LoaderCircle, LockKeyhole } from 'lucide-react';
+import {
+  Camera,
+  CheckCircle2,
+  CircleAlert,
+  Crop,
+  LoaderCircle,
+  LockKeyhole,
+} from 'lucide-react';
 import type { CaptureRequest, CaptureResponse } from '../shared/messages';
 
 type UiState =
@@ -7,6 +14,12 @@ type UiState =
   | { status: 'capturing'; mode: 'visible' | 'selected' }
   | { status: 'success'; filename: string }
   | { status: 'error'; message: string };
+
+const isMac = typeof navigator !== 'undefined'
+  && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent);
+
+const VISIBLE_SHORTCUT = isMac ? '⌘⇧S' : 'Ctrl+Shift+S';
+const AREA_SHORTCUT = isMac ? '⌘⇧X' : 'Ctrl+Shift+X';
 
 export default function App() {
   const [state, setState] = useState<UiState>({ status: 'idle' });
@@ -63,40 +76,89 @@ export default function App() {
     }
   }
 
+  const visibleLabel = isCapturingVisible ? 'Capturing…' : 'Capture visible area';
+  const areaLabel = isStartingSelection ? 'Starting selection…' : 'Capture selected area';
+
   return (
     <main className="popup-shell">
       <header className="app-header">
-        <img className="app-mark" src="icons/icon48.png" alt="" />
-        <span className="app-name">Page Snipe</span>
-        <span className="version-label">0.2.0</span>
+        <div className="brand-group">
+          <img className="app-mark" src="icons/icon48.png" alt="" />
+          <span className="app-name">Page Snipe</span>
+        </div>
+        <div className="header-meta" aria-label="Extension metadata">
+          <span className="format-pill">PNG</span>
+          <span className="version-label">0.2.0</span>
+        </div>
       </header>
 
       <section className="intro" aria-labelledby="intro-title">
         <h1 id="intro-title">Capture what you see.</h1>
-        <p>Save the visible tab or select a specific area as a PNG.</p>
+        <p>Save the visible tab or drag to capture a specific area.</p>
       </section>
 
-      <div className="actions-stack">
-        <button className="capture-button" type="button" onClick={handleCaptureVisible} disabled={isBusy}>
-          {isCapturingVisible ? <LoaderCircle className="button-icon spinner" aria-hidden="true" /> : <Camera className="button-icon" aria-hidden="true" />}
-          <span>{isCapturingVisible ? 'Capturing…' : 'Capture visible area'}</span>
+      <div className="action-menu" role="group" aria-label="Capture actions">
+        <button
+          id="capture-visible-btn"
+          className="action-row action-row-primary"
+          type="button"
+          onClick={handleCaptureVisible}
+          disabled={isBusy}
+          aria-label={visibleLabel}
+          aria-describedby="visible-desc"
+        >
+          <span className="action-icon-wrap action-icon-primary" aria-hidden="true">
+            {isCapturingVisible ? (
+              <LoaderCircle className="action-icon spinner" />
+            ) : (
+              <Camera className="action-icon" />
+            )}
+          </span>
+          <span className="action-copy">
+            <span className="action-title">{visibleLabel}</span>
+            <span id="visible-desc" className="action-desc">
+              Save current viewport
+            </span>
+          </span>
+          <kbd className="shortcut-chip" aria-hidden="true">
+            {VISIBLE_SHORTCUT}
+          </kbd>
         </button>
 
-        <button className="capture-button secondary-button" type="button" onClick={handleCaptureSelected} disabled={isBusy}>
-          {isStartingSelection ? <LoaderCircle className="button-icon spinner" aria-hidden="true" /> : <Crop className="button-icon" aria-hidden="true" />}
-          <span>{isStartingSelection ? 'Starting selection…' : 'Capture selected area'}</span>
-        </button>
-      </div>
+        <div className="menu-divider" aria-hidden="true" />
 
-      <div className="details-row" aria-label="Capture details">
-        <span className="format-pill">PNG</span>
-        <span className="privacy-note"><LockKeyhole size={13} aria-hidden="true" /> Captured locally. Nothing is uploaded.</span>
+        <button
+          id="capture-area-btn"
+          className="action-row"
+          type="button"
+          onClick={handleCaptureSelected}
+          disabled={isBusy}
+          aria-label={areaLabel}
+          aria-describedby="area-desc"
+        >
+          <span className="action-icon-wrap action-icon-secondary" aria-hidden="true">
+            {isStartingSelection ? (
+              <LoaderCircle className="action-icon spinner" />
+            ) : (
+              <Crop className="action-icon" />
+            )}
+          </span>
+          <span className="action-copy">
+            <span className="action-title">{areaLabel}</span>
+            <span id="area-desc" className="action-desc">
+              Drag to select a region
+            </span>
+          </span>
+          <kbd className="shortcut-chip" aria-hidden="true">
+            {AREA_SHORTCUT}
+          </kbd>
+        </button>
       </div>
 
       <div className="status-region" aria-live="polite" aria-atomic="true">
         {state.status === 'success' && (
-          <div className="status-panel success-panel">
-            <CheckCircle2 className="status-icon" size={17} aria-hidden="true" />
+          <div className="status-toast success-toast" role="status">
+            <CheckCircle2 className="status-icon" size={16} aria-hidden="true" />
             <div className="status-copy">
               <strong>Screenshot saved</strong>
               <span title={state.filename}>{state.filename}</span>
@@ -104,17 +166,21 @@ export default function App() {
           </div>
         )}
         {state.status === 'error' && (
-          <div className="status-panel error-panel">
-            <CircleAlert className="status-icon" size={17} aria-hidden="true" />
-            <div className="status-copy"><strong>Couldn't capture this page</strong><span>{state.message}</span></div>
+          <div className="status-toast error-toast" role="alert">
+            <CircleAlert className="status-icon" size={16} aria-hidden="true" />
+            <div className="status-copy">
+              <strong>Couldn&apos;t capture this page</strong>
+              <span>{state.message}</span>
+            </div>
           </div>
         )}
       </div>
 
       <footer className="popup-footer">
-        <span>Made for the moments worth keeping.</span>
-        <span className="footer-dot" aria-hidden="true">·</span>
-        <span>Private by design</span>
+        <span className="privacy-note">
+          <LockKeyhole size={12} aria-hidden="true" />
+          <span>Captured locally. Nothing is uploaded.</span>
+        </span>
       </footer>
     </main>
   );

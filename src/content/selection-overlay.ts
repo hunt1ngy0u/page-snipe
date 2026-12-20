@@ -59,52 +59,79 @@
         cursor: crosshair;
         user-select: none;
         touch-action: none;
-        background: rgba(15, 23, 42, 0.34);
-        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        background: rgba(13, 13, 13, 0.34);
+        font-family: "Inter", ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       }
       .backdrop.is-selecting {
         background: transparent;
       }
       .hint {
         position: fixed;
-        top: 16px;
+        top: 18px;
         left: 50%;
         transform: translateX(-50%);
-        padding: 7px 14px;
-        border-radius: 999px;
-        background: rgba(24, 24, 27, 0.9);
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px 7px 14px;
+        border-radius: 9999px;
+        background: rgba(13, 13, 13, 0.88);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
         color: #f4f4f5;
-        font-size: 12px;
+        font-size: 12.5px;
         font-weight: 500;
         line-height: 1.3;
         letter-spacing: -0.01em;
         border: 1px solid rgba(255, 255, 255, 0.14);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.16);
         pointer-events: none;
         white-space: nowrap;
+      }
+      .hint-sep {
+        width: 3px;
+        height: 3px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.38);
+      }
+      .hint kbd {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #ffffff;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 10.5px;
+        font-weight: 600;
+        line-height: 1.4;
       }
       .selection-box {
         position: fixed;
         display: none;
-        border: 2px solid #10a37f;
-        border-radius: 2px;
-        box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42);
+        border: 1.5px solid #ffffff;
+        border-radius: 4px;
+        box-shadow: 0 0 0 1px rgba(13, 13, 13, 0.55), 0 0 0 9999px rgba(13, 13, 13, 0.42);
         pointer-events: none;
       }
       .dimensions {
         position: fixed;
         display: none;
-        padding: 3px 7px;
-        border-radius: 5px;
-        background: #10a37f;
+        padding: 3px 9px;
+        border-radius: 9999px;
+        background: rgba(13, 13, 13, 0.9);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.16);
         color: #ffffff;
         font-size: 11px;
         font-weight: 600;
-        line-height: 1.2;
+        line-height: 1.3;
         font-variant-numeric: tabular-nums;
         pointer-events: none;
         white-space: nowrap;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
       }
     `;
 
@@ -115,7 +142,21 @@
 
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Drag to select an area · Esc to cancel';
+
+    const hintText = document.createElement('span');
+    hintText.textContent = 'Drag to select an area';
+
+    const hintSep = document.createElement('span');
+    hintSep.className = 'hint-sep';
+    hintSep.setAttribute('aria-hidden', 'true');
+
+    const hintKey = document.createElement('kbd');
+    hintKey.textContent = 'Esc';
+
+    const hintCancel = document.createElement('span');
+    hintCancel.textContent = 'to cancel';
+
+    hint.append(hintText, hintSep, hintKey, hintCancel);
 
     const selectionBox = document.createElement('div');
     selectionBox.className = 'selection-box';
@@ -223,7 +264,7 @@
         selectionBox.style.display = 'none';
         dimensions.style.display = 'none';
         backdrop.classList.remove('is-selecting');
-        hint.textContent = 'Drag a larger area · Esc to cancel';
+        hintText.textContent = 'Drag a larger area';
         return;
       }
 
