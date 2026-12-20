@@ -1,20 +1,22 @@
 import { useState } from 'react';
-import { Camera, CheckCircle2, CircleAlert, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { Camera, CheckCircle2, CircleAlert, Crop, LoaderCircle, LockKeyhole } from 'lucide-react';
 import type { CaptureRequest, CaptureResponse } from '../shared/messages';
 
 type UiState =
   | { status: 'idle' }
-  | { status: 'capturing' }
+  | { status: 'capturing'; mode: 'visible' | 'selected' }
   | { status: 'success'; filename: string }
   | { status: 'error'; message: string };
 
 export default function App() {
   const [state, setState] = useState<UiState>({ status: 'idle' });
   const isBusy = state.status === 'capturing';
+  const isCapturingVisible = state.status === 'capturing' && state.mode === 'visible';
+  const isStartingSelection = state.status === 'capturing' && state.mode === 'selected';
 
-  async function handleCapture() {
+  async function handleCaptureVisible() {
     if (isBusy) return;
-    setState({ status: 'capturing' });
+    setState({ status: 'capturing', mode: 'visible' });
 
     const request: CaptureRequest = {
       type: 'CAPTURE_VISIBLE',
@@ -36,23 +38,55 @@ export default function App() {
     }
   }
 
+  async function handleCaptureSelected() {
+    if (isBusy) return;
+    setState({ status: 'capturing', mode: 'selected' });
+
+    const request: CaptureRequest = {
+      type: 'START_AREA_SELECTION',
+      requestId: crypto.randomUUID(),
+      format: 'png',
+    };
+
+    try {
+      const response = await chrome.runtime.sendMessage(request) as CaptureResponse | undefined;
+      if (response?.type === 'SELECTION_STARTED') {
+        window.close();
+        setState({ status: 'idle' });
+      } else if (response?.type === 'CAPTURE_FAILURE') {
+        setState({ status: 'error', message: response.error.message });
+      } else {
+        setState({ status: 'error', message: 'Something went wrong. Please try again.' });
+      }
+    } catch {
+      setState({ status: 'error', message: 'Something went wrong. Please try again.' });
+    }
+  }
+
   return (
     <main className="popup-shell">
       <header className="app-header">
         <img className="app-mark" src="icons/icon48.png" alt="" />
         <span className="app-name">Page Snipe</span>
-        <span className="version-label">0.1.0</span>
+        <span className="version-label">0.2.0</span>
       </header>
 
       <section className="intro" aria-labelledby="intro-title">
         <h1 id="intro-title">Capture what you see.</h1>
-        <p>Save the visible part of this tab as an image.</p>
+        <p>Save the visible tab or select a specific area as a PNG.</p>
       </section>
 
-      <button className="capture-button" type="button" onClick={handleCapture} disabled={isBusy}>
-        {isBusy ? <LoaderCircle className="button-icon spinner" aria-hidden="true" /> : <Camera className="button-icon" aria-hidden="true" />}
-        <span>{isBusy ? 'Capturing…' : 'Capture visible area'}</span>
-      </button>
+      <div className="actions-stack">
+        <button className="capture-button" type="button" onClick={handleCaptureVisible} disabled={isBusy}>
+          {isCapturingVisible ? <LoaderCircle className="button-icon spinner" aria-hidden="true" /> : <Camera className="button-icon" aria-hidden="true" />}
+          <span>{isCapturingVisible ? 'Capturing…' : 'Capture visible area'}</span>
+        </button>
+
+        <button className="capture-button secondary-button" type="button" onClick={handleCaptureSelected} disabled={isBusy}>
+          {isStartingSelection ? <LoaderCircle className="button-icon spinner" aria-hidden="true" /> : <Crop className="button-icon" aria-hidden="true" />}
+          <span>{isStartingSelection ? 'Starting selection…' : 'Capture selected area'}</span>
+        </button>
+      </div>
 
       <div className="details-row" aria-label="Capture details">
         <span className="format-pill">PNG</span>

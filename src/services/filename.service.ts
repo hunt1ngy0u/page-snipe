@@ -20,7 +20,11 @@ export function sanitizeFilenameSegment(value: string, fallback: string, maxLeng
   return sanitized || fallback;
 }
 
-export function createScreenshotFilename(hostname: string | undefined, date = new Date()): string {
+export function createScreenshotFilename(
+  hostname: string | undefined,
+  date = new Date(),
+  label?: string,
+): string {
   const host = sanitizeFilenameSegment(hostname ?? '', 'page', 80).toLowerCase();
   const timestamp = [
     date.getFullYear(),
@@ -31,6 +35,7 @@ export function createScreenshotFilename(hostname: string | undefined, date = ne
     String(date.getMinutes()).padStart(2, '0'),
     String(date.getSeconds()).padStart(2, '0'),
   ].join('-');
+  const suffix = label ? `_${sanitizeFilenameSegment(label, 'capture', 24).toLowerCase()}` : '';
 
-  return `page-snipe_${host}_${timestamp}.png`;
+  return `page-snipe_${host}${suffix}_${timestamp}.png`;
 }

@@ -13,6 +13,7 @@ export default defineConfig({
         popup: resolve(import.meta.dirname, 'index.html'),
         background: resolve(import.meta.dirname, 'src/background/index.ts'),
         offscreen: resolve(import.meta.dirname, 'offscreen.html'),
+        content: resolve(import.meta.dirname, 'src/content/selection-overlay.ts'),
       },
       output: {
         entryFileNames: '[name].js',
