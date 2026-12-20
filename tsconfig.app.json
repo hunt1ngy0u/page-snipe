@@ -18,5 +18,5 @@
     "noFallthroughCasesInSwitch": true,
     "types": ["vite/client", "chrome"]
   },
-  "include": ["src/popup", "src/shared", "src/services", "src/background", "src/offscreen", "src/test-setup.ts"]
+  "include": ["src/popup", "src/shared", "src/services", "src/background", "src/offscreen", "src/content", "src/test-setup.ts"]
 }

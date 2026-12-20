@@ -1,6 +1,13 @@
 import { createScreenshotFilename } from '../services/filename.service';
 import { downloadScreenshot } from './download';
-import type { CaptureFailure, CaptureRequest, CaptureResponse, CaptureSuccess } from '../shared/messages';
+import type {
+  AreaSelectedMessage,
+  CaptureFailure,
+  CaptureRequest,
+  CaptureResponse,
+  CaptureSuccess,
+  SelectionStarted,
+} from '../shared/messages';
 
 let lastCaptureStartedAt = 0;
 const CAPTURE_INTERVAL_MS = 500;
@@ -20,6 +27,11 @@ function getHostname(url: string | undefined): string | undefined {
   }
 }
 
+async function resolveActiveTab(): Promise<chrome.tabs.Tab | undefined> {
+  const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  return tabs[0];
+}
+
 export async function captureVisible(request: CaptureRequest): Promise<CaptureResponse> {
   const now = Date.now();
   if (now - lastCaptureStartedAt < CAPTURE_INTERVAL_MS) {
@@ -29,8 +41,7 @@ export async function captureVisible(request: CaptureRequest): Promise<CaptureRe
 
   let activeTab: chrome.tabs.Tab | undefined;
   try {
-    const tabs = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    activeTab = tabs[0];
+    activeTab = await resolveActiveTab();
   } catch {
     return failure(request.requestId, 'NO_ACTIVE_TAB', 'No active tab is available.');
   }
@@ -63,5 +74,89 @@ export async function captureVisible(request: CaptureRequest): Promise<CaptureRe
     return response;
   } catch {
     return failure(request.requestId, 'DOWNLOAD_FAILED', "The screenshot was captured, but couldn't be downloaded.");
+  }
+}
+
+export async function startAreaSelection(requestId: string): Promise<CaptureResponse> {
+  let activeTab: chrome.tabs.Tab | undefined;
+  try {
+    activeTab = await resolveActiveTab();
+  } catch {
+    return failure(requestId, 'NO_ACTIVE_TAB', 'No active tab is available.');
+  }
+
+  if (!activeTab?.id || !activeTab.windowId) {
+    return failure(requestId, 'NO_ACTIVE_TAB', 'No active tab is available.');
+  }
+
+  const hostname = getHostname(activeTab.url);
+  if (!hostname) {
+    return failure(requestId, 'UNSUPPORTED_PAGE', "This page can't be captured. Try a regular website tab.");
+  }
+
+  try {
+    await chrome.scripting.executeScript({
+      target: { tabId: activeTab.id },
+      files: ['content.js'],
+    });
+    await chrome.tabs.sendMessage(activeTab.id, {
+      target: 'content',
+      type: 'BEGIN_SELECTION',
+      requestId,
+    });
+    const started: SelectionStarted = { type: 'SELECTION_STARTED', requestId };
+    return started;
+  } catch {
+    return failure(requestId, 'UNSUPPORTED_PAGE', "This page can't be captured. Try a regular website tab.");
+  }
+}
+
+export async function captureSelectedArea(
+  message: AreaSelectedMessage,
+  senderTab?: chrome.tabs.Tab,
+): Promise<CaptureResponse> {
+  const now = Date.now();
+  if (now - lastCaptureStartedAt < CAPTURE_INTERVAL_MS) {
+    return failure(message.requestId, 'CAPTURE_FAILED', 'Please wait a moment before taking another screenshot.');
+  }
+  lastCaptureStartedAt = now;
+
+  let targetTab = senderTab;
+  if (!targetTab?.id || !targetTab.windowId) {
+    try {
+      targetTab = await resolveActiveTab();
+    } catch {
+      return failure(message.requestId, 'NO_ACTIVE_TAB', 'No active tab is available.');
+    }
+  }
+
+  if (!targetTab?.id || !targetTab.windowId) {
+    return failure(message.requestId, 'NO_ACTIVE_TAB', 'No active tab is available.');
+  }
+
+  const hostname = getHostname(targetTab.url);
+  if (!hostname) {
+    return failure(message.requestId, 'UNSUPPORTED_PAGE', "This page can't be captured. Try a regular website tab.");
+  }
+
+  let imageDataUrl: string;
+  try {
+    imageDataUrl = await chrome.tabs.captureVisibleTab(targetTab.windowId, { format: 'png' });
+  } catch {
+    return failure(message.requestId, 'CAPTURE_FAILED', 'Screenshot failed. Please try again.');
+  }
+
+  const filename = createScreenshotFilename(hostname, new Date(), 'area');
+  try {
+    const downloadId = await downloadScreenshot(imageDataUrl, filename, message.requestId, message.selection);
+    const response: CaptureSuccess = {
+      type: 'CAPTURE_SUCCESS',
+      requestId: message.requestId,
+      downloadId,
+      filename,
+    };
+    return response;
+  } catch {
+    return failure(message.requestId, 'DOWNLOAD_FAILED', "The screenshot was captured, but couldn't be downloaded.");
   }
 }

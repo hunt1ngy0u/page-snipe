@@ -54,4 +54,36 @@ describe('Page Snipe popup', () => {
     resolveRequest?.({ type: 'CAPTURE_FAILURE', requestId: 'request-1', error: { code: 'UNKNOWN', message: 'Try again.' } });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Capture visible area' })).toBeEnabled());
   });
+
+  it('starts area selection and closes the popup on success', async () => {
+    const closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    sendMessage.mockResolvedValue({
+      type: 'SELECTION_STARTED',
+      requestId: 'request-2',
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Capture selected area' }));
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'START_AREA_SELECTION',
+      format: 'png',
+    })));
+    await waitFor(() => expect(closeSpy).toHaveBeenCalledTimes(1));
+    closeSpy.mockRestore();
+  });
+
+  it('shows an error when area selection cannot start on a restricted page', async () => {
+    sendMessage.mockResolvedValue({
+      type: 'CAPTURE_FAILURE',
+      requestId: 'request-3',
+      error: { code: 'UNSUPPORTED_PAGE', message: "This page can't be captured. Try a regular website tab." },
+    });
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: 'Capture selected area' }));
+
+    expect(await screen.findByText("This page can't be captured. Try a regular website tab.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Capture selected area' })).toBeEnabled());
+  });
 });

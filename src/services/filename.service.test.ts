@@ -24,4 +24,10 @@ describe('createScreenshotFilename', () => {
   it('uses a generic host fallback', () => {
     expect(createScreenshotFilename(undefined, new Date(2026, 0, 2, 3, 4, 5))).toBe('page-snipe_page_2026-01-02_03-04-05.png');
   });
+
+  it('includes a sanitized optional mode label', () => {
+    expect(createScreenshotFilename('example.com', new Date(2026, 11, 20, 9, 5, 7), 'area')).toBe(
+      'page-snipe_example.com_area_2026-12-20_09-05-07.png',
+    );
+  });
 });
