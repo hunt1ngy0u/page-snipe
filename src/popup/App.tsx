@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -7,7 +7,15 @@ import {
   LoaderCircle,
   LockKeyhole,
 } from 'lucide-react';
-import type { CaptureRequest, CaptureResponse } from '../shared/messages';
+import {
+  DEFAULT_CAPTURE_SETTINGS,
+  loadCaptureSettings,
+  MAX_JPEG_QUALITY,
+  MIN_JPEG_QUALITY,
+  saveCaptureSettings,
+  type CaptureSettings,
+} from '../services/settings.service';
+import type { CaptureFormat, CaptureRequest, CaptureResponse } from '../shared/messages';
 
 type UiState =
   | { status: 'idle' }
@@ -23,9 +31,30 @@ const AREA_SHORTCUT = isMac ? '⌘⇧X' : 'Ctrl+Shift+X';
 
 export default function App() {
   const [state, setState] = useState<UiState>({ status: 'idle' });
+  const [settings, setSettings] = useState<CaptureSettings>(DEFAULT_CAPTURE_SETTINGS);
   const isBusy = state.status === 'capturing';
   const isCapturingVisible = state.status === 'capturing' && state.mode === 'visible';
   const isStartingSelection = state.status === 'capturing' && state.mode === 'selected';
+
+  useEffect(() => {
+    let active = true;
+    void loadCaptureSettings().then((loaded) => {
+      if (active) setSettings(loaded);
+    });
+    return () => { active = false; };
+  }, []);
+
+  function updateFormat(format: CaptureFormat) {
+    const next = { ...settings, format };
+    setSettings(next);
+    void saveCaptureSettings(next);
+  }
+
+  function updateQuality(jpegQuality: number) {
+    const next = { ...settings, jpegQuality };
+    setSettings(next);
+    void saveCaptureSettings(next);
+  }
 
   async function handleCaptureVisible() {
     if (isBusy) return;
@@ -34,7 +63,8 @@ export default function App() {
     const request: CaptureRequest = {
       type: 'CAPTURE_VISIBLE',
       requestId: crypto.randomUUID(),
-      format: 'png',
+      format: settings.format,
+      ...(settings.format === 'jpeg' ? { quality: settings.jpegQuality } : {}),
     };
 
     try {
@@ -58,7 +88,8 @@ export default function App() {
     const request: CaptureRequest = {
       type: 'START_AREA_SELECTION',
       requestId: crypto.randomUUID(),
-      format: 'png',
+      format: settings.format,
+      ...(settings.format === 'jpeg' ? { quality: settings.jpegQuality } : {}),
     };
 
     try {
@@ -78,6 +109,7 @@ export default function App() {
 
   const visibleLabel = isCapturingVisible ? 'Capturing…' : 'Capture visible area';
   const areaLabel = isStartingSelection ? 'Starting selection…' : 'Capture selected area';
+  const formatBadge = settings.format === 'jpeg' ? `JPEG · ${settings.jpegQuality}%` : 'PNG';
 
   return (
     <main className="popup-shell">
@@ -87,8 +119,8 @@ export default function App() {
           <span className="app-name">Page Snipe</span>
         </div>
         <div className="header-meta" aria-label="Extension metadata">
-          <span className="format-pill">PNG</span>
-          <span className="version-label">0.2.0</span>
+          <span className="format-pill">{formatBadge}</span>
+          <span className="version-label">0.3.0</span>
         </div>
       </header>
 
@@ -154,6 +186,60 @@ export default function App() {
           </kbd>
         </button>
       </div>
+
+      <section className="settings-card" aria-label="Export settings">
+        <div className="setting-row">
+          <span className="setting-label" id="format-label">Format</span>
+          <div className="segmented-control" role="radiogroup" aria-labelledby="format-label">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={settings.format === 'png'}
+              className={`segment-btn${settings.format === 'png' ? ' is-active' : ''}`}
+              onClick={() => updateFormat('png')}
+              disabled={isBusy}
+            >
+              PNG
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={settings.format === 'jpeg'}
+              className={`segment-btn${settings.format === 'jpeg' ? ' is-active' : ''}`}
+              onClick={() => updateFormat('jpeg')}
+              disabled={isBusy}
+            >
+              JPEG
+            </button>
+          </div>
+        </div>
+
+        {settings.format === 'jpeg' && (
+          <>
+            <div className="menu-divider" aria-hidden="true" />
+            <div className="setting-row quality-row">
+              <label className="setting-label" htmlFor="jpeg-quality-slider">
+                Quality
+              </label>
+              <div className="quality-control">
+                <input
+                  id="jpeg-quality-slider"
+                  className="quality-slider"
+                  type="range"
+                  min={MIN_JPEG_QUALITY}
+                  max={MAX_JPEG_QUALITY}
+                  step={5}
+                  value={settings.jpegQuality}
+                  onChange={(event) => updateQuality(Number(event.target.value))}
+                  disabled={isBusy}
+                  aria-label="JPEG quality"
+                />
+                <span className="quality-value">{settings.jpegQuality}%</span>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
 
       <div className="status-region" aria-live="polite" aria-atomic="true">
         {state.status === 'success' && (

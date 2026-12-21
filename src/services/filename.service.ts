@@ -1,3 +1,5 @@
+import type { CaptureFormat } from '../shared/messages';
+
 const INVALID_FILENAME_CHARACTERS = '\\/:*?"<>|';
 
 function replaceInvalidFilenameCharacters(value: string): string {
@@ -24,6 +26,7 @@ export function createScreenshotFilename(
   hostname: string | undefined,
   date = new Date(),
   label?: string,
+  format: CaptureFormat = 'png',
 ): string {
   const host = sanitizeFilenameSegment(hostname ?? '', 'page', 80).toLowerCase();
   const timestamp = [
@@ -36,6 +39,7 @@ export function createScreenshotFilename(
     String(date.getSeconds()).padStart(2, '0'),
   ].join('-');
   const suffix = label ? `_${sanitizeFilenameSegment(label, 'capture', 24).toLowerCase()}` : '';
+  const extension = format === 'jpeg' ? 'jpg' : 'png';
 
-  return `page-snipe_${host}${suffix}_${timestamp}.png`;
+  return `page-snipe_${host}${suffix}_${timestamp}.${extension}`;
 }

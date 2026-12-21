@@ -1,15 +1,17 @@
 import { createCroppedScreenshotObjectUrl, createScreenshotObjectUrl, revokeScreenshotObjectUrl } from './offscreen';
-import type { SelectionRect } from '../shared/messages';
+import type { CaptureFormat, SelectionRect } from '../shared/messages';
 
 export async function downloadScreenshot(
   dataUrl: string,
   filename: string,
   requestId: string,
+  format: CaptureFormat,
   selection?: SelectionRect,
+  quality?: number,
 ): Promise<number> {
   const objectUrl = selection
-    ? await createCroppedScreenshotObjectUrl(dataUrl, requestId, selection)
-    : await createScreenshotObjectUrl(dataUrl, requestId);
+    ? await createCroppedScreenshotObjectUrl(dataUrl, requestId, selection, format, quality)
+    : await createScreenshotObjectUrl(dataUrl, requestId, format);
   let downloadId: number | undefined;
   let completedBeforeId: number | undefined;
 

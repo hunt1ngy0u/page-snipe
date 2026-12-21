@@ -86,4 +86,43 @@ describe('Page Snipe popup', () => {
     expect(await screen.findByText("This page can't be captured. Try a regular website tab.")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Capture selected area' })).toBeEnabled());
   });
+
+  it('switches to JPEG, adjusts quality, and sends format and quality on capture', async () => {
+    const storageGet = vi.fn().mockResolvedValue({});
+    const storageSet = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(globalThis, 'chrome', {
+      configurable: true,
+      value: {
+        runtime: { sendMessage },
+        storage: { local: { get: storageGet, set: storageSet } },
+      },
+    });
+    sendMessage.mockResolvedValue({
+      type: 'CAPTURE_SUCCESS',
+      requestId: 'request-4',
+      downloadId: 15,
+      filename: 'page-snipe_example.com_2026-12-21_10-00-00.jpg',
+    });
+
+    render(<App />);
+    expect(screen.queryByRole('slider', { name: 'JPEG quality' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'JPEG' }));
+    const slider = screen.getByRole('slider', { name: 'JPEG quality' });
+    expect(slider).toHaveValue('90');
+
+    fireEvent.change(slider, { target: { value: '75' } });
+    expect(screen.getByText('75%')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Capture visible area' }));
+
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'CAPTURE_VISIBLE',
+      format: 'jpeg',
+      quality: 75,
+    })));
+    expect(storageSet).toHaveBeenLastCalledWith({
+      captureSettings: { format: 'jpeg', jpegQuality: 75 },
+    });
+  });
 });

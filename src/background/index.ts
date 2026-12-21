@@ -1,10 +1,11 @@
 import { captureSelectedArea, captureVisible, startAreaSelection } from './capture';
+import { loadCaptureSettings } from '../services/settings.service';
 import { isAreaSelectionMessage, isCaptureRequest, type CaptureRequest } from '../shared/messages';
 
 chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
   if (isCaptureRequest(message)) {
     const handler = message.type === 'START_AREA_SELECTION'
-      ? startAreaSelection(message.requestId)
+      ? startAreaSelection(message.requestId, message.format, message.quality)
       : captureVisible(message);
 
     void handler.then(sendResponse).catch(() => {
@@ -37,14 +38,19 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
 });
 
 chrome.commands.onCommand.addListener((command) => {
-  if (command === 'capture-visible') {
-    const request: CaptureRequest = {
-      type: 'CAPTURE_VISIBLE',
-      requestId: crypto.randomUUID(),
-      format: 'png',
-    };
-    void captureVisible(request);
-  } else if (command === 'capture-selected') {
-    void startAreaSelection(crypto.randomUUID());
-  }
+  if (command !== 'capture-visible' && command !== 'capture-selected') return;
+
+  void loadCaptureSettings().then((settings) => {
+    const quality = settings.format === 'jpeg' ? settings.jpegQuality : undefined;
+    if (command === 'capture-visible') {
+      const request: CaptureRequest = {
+        type: 'CAPTURE_VISIBLE',
+        requestId: crypto.randomUUID(),
+        format: settings.format,
+        ...(quality !== undefined ? { quality } : {}),
+      };
+      return captureVisible(request);
+    }
+    return startAreaSelection(crypto.randomUUID(), settings.format, quality);
+  });
 });

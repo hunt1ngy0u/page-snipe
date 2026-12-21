@@ -30,4 +30,13 @@ describe('createScreenshotFilename', () => {
       'page-snipe_example.com_area_2026-12-20_09-05-07.png',
     );
   });
+
+  it('uses .jpg extension for jpeg format', () => {
+    expect(createScreenshotFilename('example.com', new Date(2026, 11, 20, 9, 5, 7), undefined, 'jpeg')).toBe(
+      'page-snipe_example.com_2026-12-20_09-05-07.jpg',
+    );
+    expect(createScreenshotFilename('example.com', new Date(2026, 11, 20, 9, 5, 7), 'area', 'jpeg')).toBe(
+      'page-snipe_example.com_area_2026-12-20_09-05-07.jpg',
+    );
+  });
 });

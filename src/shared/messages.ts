@@ -1,3 +1,5 @@
+export type CaptureFormat = 'png' | 'jpeg';
+
 export type SelectionRect = {
   x: number;
   y: number;
@@ -11,13 +13,15 @@ export type SelectionRect = {
 export type CaptureVisibleRequest = {
   type: 'CAPTURE_VISIBLE';
   requestId: string;
-  format: 'png';
+  format: CaptureFormat;
+  quality?: number;
 };
 
 export type StartAreaSelectionRequest = {
   type: 'START_AREA_SELECTION';
   requestId: string;
-  format: 'png';
+  format: CaptureFormat;
+  quality?: number;
 };
 
 export type CaptureRequest = CaptureVisibleRequest | StartAreaSelectionRequest;
@@ -25,7 +29,8 @@ export type CaptureRequest = CaptureVisibleRequest | StartAreaSelectionRequest;
 export type AreaSelectedMessage = {
   type: 'AREA_SELECTED';
   requestId: string;
-  format: 'png';
+  format: CaptureFormat;
+  quality?: number;
   selection: SelectionRect;
 };
 
@@ -71,6 +76,20 @@ function isFinitePositive(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
+export function isCaptureFormat(value: unknown): value is CaptureFormat {
+  return value === 'png' || value === 'jpeg';
+}
+
+export function isValidJpegQuality(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 100;
+}
+
+function isValidOptionalQuality(format: CaptureFormat, quality: unknown): boolean {
+  if (quality === undefined) return true;
+  if (format === 'png') return false;
+  return isValidJpegQuality(quality);
+}
+
 export function isSelectionRect(value: unknown): value is SelectionRect {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
@@ -88,9 +107,13 @@ export function isSelectionRect(value: unknown): value is SelectionRect {
 export function isCaptureRequest(value: unknown): value is CaptureRequest {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Record<string, unknown>;
-  return (candidate.type === 'CAPTURE_VISIBLE' || candidate.type === 'START_AREA_SELECTION')
-    && isValidRequestId(candidate.requestId)
-    && candidate.format === 'png';
+  if (candidate.type !== 'CAPTURE_VISIBLE' && candidate.type !== 'START_AREA_SELECTION') {
+    return false;
+  }
+  if (!isValidRequestId(candidate.requestId) || !isCaptureFormat(candidate.format)) {
+    return false;
+  }
+  return isValidOptionalQuality(candidate.format, candidate.quality);
 }
 
 export function isAreaSelectionMessage(value: unknown): value is AreaSelectionMessage {
@@ -103,6 +126,7 @@ export function isAreaSelectionMessage(value: unknown): value is AreaSelectionMe
   }
 
   return candidate.type === 'AREA_SELECTED'
-    && candidate.format === 'png'
+    && isCaptureFormat(candidate.format)
+    && isValidOptionalQuality(candidate.format, candidate.quality)
     && isSelectionRect(candidate.selection);
 }
