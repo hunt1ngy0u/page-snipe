@@ -2,17 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { isAreaSelectionMessage, isCaptureRequest, isSelectionRect } from './messages';
 
 describe('isCaptureRequest', () => {
-  it('accepts valid visible and selected-area PNG requests', () => {
+  it('accepts valid visible and selected-area PNG and JPEG requests', () => {
     expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'png' })).toBe(true);
     expect(isCaptureRequest({ type: 'START_AREA_SELECTION', requestId: 'request-2', format: 'png' })).toBe(true);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-3', format: 'jpeg', quality: 85 })).toBe(true);
+    expect(isCaptureRequest({ type: 'START_AREA_SELECTION', requestId: 'request-4', format: 'jpeg', quality: 90 })).toBe(true);
   });
 
-  it('rejects malformed and oversized requests', () => {
+  it('rejects malformed, oversized, and invalid-quality requests', () => {
     expect(isCaptureRequest(null)).toBe(false);
     expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: '', format: 'png' })).toBe(false);
     expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'x'.repeat(129), format: 'png' })).toBe(false);
-    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'jpeg' })).toBe(false);
-    expect(isCaptureRequest({ type: 'START_AREA_SELECTION', requestId: 'request-2', format: 'jpeg' })).toBe(false);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'webp' })).toBe(false);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'png', quality: 80 })).toBe(false);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'jpeg', quality: 0 })).toBe(false);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'jpeg', quality: 101 })).toBe(false);
+    expect(isCaptureRequest({ type: 'CAPTURE_VISIBLE', requestId: 'request-1', format: 'jpeg', quality: 85.5 })).toBe(false);
   });
 });
 

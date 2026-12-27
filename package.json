@@ -1,8 +1,8 @@
 {
   "name": "page-snipe",
   "private": true,
-  "version": "0.2.0",
-  "description": "Privacy-first Chrome extension for capturing the visible tab viewport or a selected area.",
+  "version": "0.3.0",
+  "description": "Privacy-first Chrome extension for capturing the visible tab viewport or a selected area as PNG or JPEG.",
   "type": "module",
   "packageManager": "pnpm@10.26.1",
   "engines": { "node": ">=20.19.0" },

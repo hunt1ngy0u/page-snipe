@@ -1,8 +1,10 @@
 import { createScreenshotFilename } from '../services/filename.service';
+import { DEFAULT_JPEG_QUALITY } from '../services/settings.service';
 import { downloadScreenshot } from './download';
 import type {
   AreaSelectedMessage,
   CaptureFailure,
+  CaptureFormat,
   CaptureRequest,
   CaptureResponse,
   CaptureSuccess,
@@ -55,16 +57,30 @@ export async function captureVisible(request: CaptureRequest): Promise<CaptureRe
     return failure(request.requestId, 'UNSUPPORTED_PAGE', "This page can't be captured. Try a regular website tab.");
   }
 
+  const effectiveQuality = request.format === 'jpeg'
+    ? (request.quality ?? DEFAULT_JPEG_QUALITY)
+    : undefined;
+
   let imageDataUrl: string;
   try {
-    imageDataUrl = await chrome.tabs.captureVisibleTab(activeTab.windowId, { format: 'png' });
+    imageDataUrl = await chrome.tabs.captureVisibleTab(
+      activeTab.windowId,
+      request.format === 'jpeg'
+        ? { format: 'jpeg', quality: effectiveQuality }
+        : { format: 'png' },
+    );
   } catch {
     return failure(request.requestId, 'CAPTURE_FAILED', 'Screenshot failed. Please try again.');
   }
 
-  const filename = createScreenshotFilename(hostname);
+  const filename = createScreenshotFilename(hostname, new Date(), undefined, request.format);
   try {
-    const downloadId = await downloadScreenshot(imageDataUrl, filename, request.requestId);
+    const downloadId = await downloadScreenshot(
+      imageDataUrl,
+      filename,
+      request.requestId,
+      request.format,
+    );
     const response: CaptureSuccess = {
       type: 'CAPTURE_SUCCESS',
       requestId: request.requestId,
@@ -77,7 +93,11 @@ export async function captureVisible(request: CaptureRequest): Promise<CaptureRe
   }
 }
 
-export async function startAreaSelection(requestId: string): Promise<CaptureResponse> {
+export async function startAreaSelection(
+  requestId: string,
+  format: CaptureFormat = 'png',
+  quality?: number,
+): Promise<CaptureResponse> {
   let activeTab: chrome.tabs.Tab | undefined;
   try {
     activeTab = await resolveActiveTab();
@@ -103,6 +123,8 @@ export async function startAreaSelection(requestId: string): Promise<CaptureResp
       target: 'content',
       type: 'BEGIN_SELECTION',
       requestId,
+      format,
+      quality: format === 'jpeg' ? (quality ?? DEFAULT_JPEG_QUALITY) : undefined,
     });
     const started: SelectionStarted = { type: 'SELECTION_STARTED', requestId };
     return started;
@@ -141,14 +163,25 @@ export async function captureSelectedArea(
 
   let imageDataUrl: string;
   try {
+    // Capture lossless PNG before cropping so JPEG areas are encoded only once.
     imageDataUrl = await chrome.tabs.captureVisibleTab(targetTab.windowId, { format: 'png' });
   } catch {
     return failure(message.requestId, 'CAPTURE_FAILED', 'Screenshot failed. Please try again.');
   }
 
-  const filename = createScreenshotFilename(hostname, new Date(), 'area');
+  const effectiveQuality = message.format === 'jpeg'
+    ? (message.quality ?? DEFAULT_JPEG_QUALITY)
+    : undefined;
+  const filename = createScreenshotFilename(hostname, new Date(), 'area', message.format);
   try {
-    const downloadId = await downloadScreenshot(imageDataUrl, filename, message.requestId, message.selection);
+    const downloadId = await downloadScreenshot(
+      imageDataUrl,
+      filename,
+      message.requestId,
+      message.format,
+      message.selection,
+      effectiveQuality,
+    );
     const response: CaptureSuccess = {
       type: 'CAPTURE_SUCCESS',
       requestId: message.requestId,

@@ -1,4 +1,4 @@
-import type { SelectionRect } from '../shared/messages';
+import type { CaptureFormat, SelectionRect } from '../shared/messages';
 
 type CreateObjectUrlResponse = { type: 'OBJECT_URL_CREATED'; requestId: string; objectUrl: string };
 
@@ -24,19 +24,24 @@ async function ensureOffscreenDocument(): Promise<void> {
     offscreenCreation = chrome.offscreen.createDocument({
       url: 'offscreen.html',
       reasons: ['BLOBS'],
-      justification: 'Crop selected-area PNG screenshots and create local object URLs for Chrome downloads.',
+      justification: 'Crop selected-area screenshots and create local object URLs for Chrome downloads.',
     }).finally(() => { offscreenCreation = undefined; });
   }
   await offscreenCreation;
 }
 
-export async function createScreenshotObjectUrl(dataUrl: string, requestId: string): Promise<string> {
+export async function createScreenshotObjectUrl(
+  dataUrl: string,
+  requestId: string,
+  format: CaptureFormat,
+): Promise<string> {
   await ensureOffscreenDocument();
   const response = await chrome.runtime.sendMessage({
     target: 'offscreen',
     type: 'CREATE_OBJECT_URL',
     requestId,
     dataUrl,
+    format,
   }) as CreateObjectUrlResponse | { type: 'OBJECT_URL_FAILED'; requestId: string } | undefined;
 
   if (response?.type !== 'OBJECT_URL_CREATED' || response.requestId !== requestId) {
@@ -49,6 +54,8 @@ export async function createCroppedScreenshotObjectUrl(
   dataUrl: string,
   requestId: string,
   selection: SelectionRect,
+  format: CaptureFormat,
+  quality?: number,
 ): Promise<string> {
   await ensureOffscreenDocument();
   const response = await chrome.runtime.sendMessage({
@@ -57,6 +64,8 @@ export async function createCroppedScreenshotObjectUrl(
     requestId,
     dataUrl,
     selection,
+    format,
+    quality,
   }) as CreateObjectUrlResponse | { type: 'OBJECT_URL_FAILED'; requestId: string } | undefined;
 
   if (response?.type !== 'OBJECT_URL_CREATED' || response.requestId !== requestId) {

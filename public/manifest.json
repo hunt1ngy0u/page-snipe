@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Page Snipe",
   "short_name": "Page Snipe",
-  "description": "Capture the visible viewport or a selected area of your current tab and save it as a PNG. Private, local, and simple.",
-  "version": "0.2.0",
+  "description": "Capture the visible viewport or a selected area of your current tab and save it as a PNG or JPEG. Private, local, and simple.",
+  "version": "0.3.0",
   "minimum_chrome_version": "116",
   "action": {
     "default_title": "Capture with Page Snipe",
@@ -13,7 +13,7 @@
     "service_worker": "background.js",
     "type": "module"
   },
-  "permissions": ["activeTab", "downloads", "offscreen", "scripting"],
+  "permissions": ["activeTab", "downloads", "offscreen", "scripting", "storage"],
   "commands": {
     "capture-visible": {
       "suggested_key": {

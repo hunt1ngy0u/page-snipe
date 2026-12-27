@@ -2,10 +2,14 @@
   const HOST_ID = 'page-snipe-selection-host';
   const MIN_SELECTION_PX = 4;
 
+  type CaptureFormat = 'png' | 'jpeg';
+
   type BeginSelectionMessage = {
     target: 'content';
     type: 'BEGIN_SELECTION';
     requestId: string;
+    format?: CaptureFormat;
+    quality?: number;
   };
 
   type OverlayController = {
@@ -20,11 +24,16 @@
   function isBeginSelectionMessage(value: unknown): value is BeginSelectionMessage {
     if (typeof value !== 'object' || value === null) return false;
     const candidate = value as Record<string, unknown>;
+    const validFormat = candidate.format === undefined || candidate.format === 'png' || candidate.format === 'jpeg';
+    const validQuality = candidate.quality === undefined
+      || (typeof candidate.quality === 'number' && Number.isInteger(candidate.quality) && candidate.quality >= 1 && candidate.quality <= 100);
     return candidate.target === 'content'
       && candidate.type === 'BEGIN_SELECTION'
       && typeof candidate.requestId === 'string'
       && candidate.requestId.length > 0
-      && candidate.requestId.length <= 128;
+      && candidate.requestId.length <= 128
+      && validFormat
+      && validQuality;
   }
 
   function waitTwoFrames(): Promise<void> {
@@ -39,7 +48,7 @@
     return Math.max(min, Math.min(value, max));
   }
 
-  function mountOverlay(requestId: string): void {
+  function mountOverlay(requestId: string, format: CaptureFormat, quality?: number): void {
     globalState.__pageSnipeOverlay?.destroy();
     document.getElementById(HOST_ID)?.remove();
 
@@ -284,7 +293,8 @@
         chrome.runtime.sendMessage({
           type: 'AREA_SELECTED',
           requestId,
-          format: 'png',
+          format,
+          ...(format === 'jpeg' && quality !== undefined ? { quality } : {}),
           selection,
         }).catch(() => undefined),
       );
@@ -309,7 +319,8 @@
     globalState.__pageSnipeListenerBound = true;
     chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) => {
       if (!isBeginSelectionMessage(message)) return false;
-      mountOverlay(message.requestId);
+      const format = message.format ?? 'png';
+      mountOverlay(message.requestId, format, format === 'jpeg' ? message.quality : undefined);
       sendResponse({ type: 'OVERLAY_READY', requestId: message.requestId });
       return false;
     });
